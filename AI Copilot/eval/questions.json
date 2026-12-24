@@ -1,0 +1,87 @@
+[
+  {
+    "q": "Summarize this dataset",
+    "tool": "profile_dataset",
+    "must_contain": [
+      "3,000 rows",
+      "10 columns"
+    ]
+  },
+  {
+    "q": "Give me an overview of the data quality",
+    "tool": "profile_dataset",
+    "must_contain": [
+      "missing"
+    ]
+  },
+  {
+    "q": "Which model should I use to predict Churn?",
+    "tool": "recommend_model",
+    "must_contain": [
+      "Churn"
+    ]
+  },
+  {
+    "q": "Recommend the best algorithm for predicting Churn",
+    "tool": "recommend_model",
+    "must_contain": [
+      "Churn"
+    ]
+  },
+  {
+    "q": "average MonthlyCharges by Contract",
+    "tool": "run_pandas",
+    "must_contain": [
+      "result"
+    ]
+  },
+  {
+    "q": "total TotalCharges by InternetService",
+    "tool": "run_pandas",
+    "must_contain": [
+      "result"
+    ]
+  },
+  {
+    "q": "how many rows are there",
+    "tool": "run_pandas",
+    "must_contain": [
+      "3000"
+    ]
+  },
+  {
+    "q": "show correlations",
+    "tool": "run_pandas",
+    "must_contain": [
+      "result"
+    ]
+  },
+  {
+    "q": "what is recall?",
+    "tool": "search_knowledge",
+    "must_contain": [
+      "Source: metrics.md"
+    ]
+  },
+  {
+    "q": "explain overfitting",
+    "tool": "search_knowledge",
+    "must_contain": [
+      "Source: modeling.md"
+    ]
+  },
+  {
+    "q": "what is class imbalance",
+    "tool": "search_knowledge",
+    "must_contain": [
+      "imbalance"
+    ]
+  },
+  {
+    "q": "what is the capital of France",
+    "tool": "search_knowledge",
+    "must_contain": [
+      "don't have that in my notes"
+    ]
+  }
+]

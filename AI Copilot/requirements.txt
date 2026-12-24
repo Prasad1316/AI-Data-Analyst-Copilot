@@ -1,0 +1,12 @@
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+pandas>=2.0
+numpy>=1.26
+scikit-learn>=1.3
+xgboost>=2.0
+# optional: enables LLM mode (set ANTHROPIC_API_KEY)
+anthropic>=0.40
+# for tests
+pytest
+httpx

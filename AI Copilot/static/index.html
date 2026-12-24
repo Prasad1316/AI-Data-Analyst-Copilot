@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Data Analyst Copilot</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#667085; --accent:#2f5bea; --border:#e3e6ec; --user:#e8eeff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14161b; --card:#1d2027; --text:#e8eaf0; --muted:#98a0b3; --accent:#6d8cff; --border:#2c303a; --user:#26304f; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 20px; border-bottom:1px solid var(--border); background:var(--card); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; flex:1; }
+  .badge { font-size:12px; color:var(--muted); border:1px solid var(--border); padding:3px 8px; border-radius:99px; }
+  main { max-width:900px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; cursor:pointer; font-size:14px; }
+  button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  input[type=text] { flex:1; padding:10px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:14px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  #chat { min-height:260px; max-height:55vh; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+  .msg { padding:10px 12px; border-radius:10px; line-height:1.5; font-size:14px; white-space:pre-wrap; max-width:95%; }
+  .msg.user { background:var(--user); align-self:flex-end; }
+  .msg.bot { background:var(--bg); border:1px solid var(--border); align-self:flex-start; }
+  table { border-collapse:collapse; font-size:12.5px; margin-top:8px; display:block; overflow-x:auto; max-width:100%; }
+  th, td { border:1px solid var(--border); padding:4px 8px; text-align:left; white-space:nowrap; }
+  th { background:var(--card); }
+  details { margin-top:8px; font-size:12px; color:var(--muted); }
+  code, pre { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; }
+  pre { background:var(--card); border:1px solid var(--border); padding:8px; border-radius:6px; overflow-x:auto; margin:6px 0 0; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 0; }
+  .chip { font-size:12px; border:1px solid var(--border); border-radius:99px; padding:4px 10px; cursor:pointer; color:var(--muted); background:var(--card); }
+  .chip:hover { color:var(--accent); border-color:var(--accent); }
+  .small { font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Data Analyst Copilot</h1>
+  <span class="badge" id="mode">checking...</span>
+</header>
+<main>
+  <div class="card">
+    <div class="row">
+      <input type="file" id="file" accept=".csv">
+      <button id="up">Upload CSV</button>
+      <button class="ghost" id="sample">Use sample dataset</button>
+    </div>
+    <div id="info" class="small" style="margin-top:8px">Upload a CSV or load the sample churn dataset to begin.</div>
+  </div>
+
+  <div class="card">
+    <div id="chat"></div>
+    <div class="chips" id="chips"></div>
+    <div class="row" style="margin-top:10px">
+      <input type="text" id="msg" placeholder="Ask about your data..." disabled>
+      <button id="send" disabled>Send</button>
+    </div>
+  </div>
+</main>
+<script>
+let sid = null, cols = [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>');
+
+fetch('/health').then(r=>r.json()).then(h => $('mode').textContent = h.llm_mode ? 'LLM mode' : 'Offline mode (no API key)');
+
+function add(cls, html) {
+  const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html;
+  $('chat').appendChild(d); $('chat').scrollTop = 1e9; return d;
+}
+function tableHtml(t) {
+  let h = `<div class="small" style="margin-top:8px">${esc(t.title)}</div><table><tr>` + t.columns.map(c=>`<th>${esc(c)}</th>`).join('') + '</tr>';
+  t.rows.forEach(r => h += '<tr>' + r.map(v => `<td>${v===null?'':esc(v)}</td>`).join('') + '</tr>');
+  return h + '</table>';
+}
+function started(d) {
+  sid = d.session_id; cols = d.columns;
+  $('info').textContent = `${d.filename}: ${d.rows.toLocaleString()} rows, ${d.columns.length} columns (${d.columns.slice(0,8).join(', ')}${d.columns.length>8?', ...':''})`;
+  $('msg').disabled = $('send').disabled = false;
+  $('chat').innerHTML = '';
+  add('bot', 'Dataset loaded. Ask me anything about it.');
+  $('chips').innerHTML = '';
+  ['Summarize this dataset', 'Which model should I use to predict ' + (cols.includes('Churn') ? 'Churn' : cols[cols.length-1]) + '?',
+   'What is recall?', 'Show correlations'].forEach(q => {
+    const c = document.createElement('span'); c.className='chip'; c.textContent=q; c.onclick=()=>{$('msg').value=q; send();}; $('chips').appendChild(c);
+  });
+}
+$('up').onclick = async () => {
+  const f = $('file').files[0]; if (!f) return alert('Choose a CSV first');
+  const fd = new FormData(); fd.append('file', f);
+  const r = await fetch('/upload', {method:'POST', body:fd}); const d = await r.json();
+  r.ok ? started(d) : alert(d.detail);
+};
+$('sample').onclick = async () => started(await (await fetch('/sample', {method:'POST'})).json());
+async function send() {
+  const m = $('msg').value.trim(); if (!m || !sid) return;
+  $('msg').value = ''; add('user', esc(m));
+  const wait = add('bot', 'Thinking...'); $('send').disabled = true;
+  try {
+    const r = await fetch('/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({session_id:sid, message:m})});
+    const d = await r.json();
+    if (!r.ok) { wait.textContent = d.detail || 'Error'; return; }
+    let h = md(d.answer);
+    (d.tables||[]).forEach(t => h += tableHtml(t));
+    if (d.tool_calls && d.tool_calls.length) {
+      h += '<details><summary>Tools used (' + esc(d.mode) + ')</summary>' + d.tool_calls.map(c =>
+        `<div><b>${esc(c.tool)}</b> ${esc(JSON.stringify(c.args))}${c.code?'<pre>'+esc(c.code)+'</pre>':''}${c.error?'<div style="color:#c0392b">'+esc(c.error)+'</div>':''}</div>`).join('') + '</details>';
+    }
+    wait.innerHTML = h;
+  } catch (e) { wait.textContent = 'Network error'; }
+  $('send').disabled = false; $('chat').scrollTop = 1e9;
+}
+$('send').onclick = send;
+$('msg').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+</script>
+</body>
+</html>
